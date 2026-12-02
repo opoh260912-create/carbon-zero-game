@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>탄소 제로 어드벤처</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:linear-gradient(135deg,#dff7e7,#e5f2ff);color:#173b2a;min-height:100vh;display:grid;place-items:center;padding:18px}
+main{width:min(760px,100%);background:#ffffffdd;border:1px solid #cce8d5;border-radius:24px;padding:22px;box-shadow:0 15px 45px #1e56301a}
+h1{margin:0 0 6px;font-size:clamp(25px,5vw,38px)}p{margin:6px 0 14px;color:#426452}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}.stat{background:#edf8ef;padding:9px 14px;border-radius:12px;font-weight:700}
+canvas{display:block;width:100%;height:auto;background:#d9f2ff;border:2px solid #b8ddca;border-radius:16px;touch-action:none}
+.controls{display:flex;justify-content:center;gap:10px;margin:12px 0}.controls button,button.action{border:0;border-radius:12px;padding:12px 18px;background:#198754;color:white;font-weight:700;font-size:16px;cursor:pointer}.controls button{min-width:54px}.controls button:active,button.action:active{transform:scale(.96)}
+.note{font-size:13px;color:#52715d;text-align:center}.overlay{margin-top:12px;padding:12px;border-radius:12px;background:#f0f8f1;text-align:center;font-weight:600;min-height:48px}
+</style>
+</head>
+<body>
+<main>
+<h1>🌱 탄소 제로 어드벤처</h1>
+<p>초록 잎을 모으고 탄소 연기를 피해 지구를 지켜봐!</p>
+<div class="stats"><div class="stat">🍃 점수: <span id="score">0</span></div><div class="stat">⏱️ 남은 시간: <span id="time">45</span>초</div><div class="stat">💚 기회: <span id="life">3</span></div></div>
+<canvas id="game" width="700" height="390" aria-label="탄소 중립 게임 화면"></canvas>
+<div class="controls"><button data-dir="up">▲</button></div>
+<div class="controls"><button data-dir="left">◀</button><button data-dir="down">▼</button><button data-dir="right">▶</button></div>
+<div style="text-align:center"><button class="action" id="start">게임 시작 / 다시 하기</button></div>
+<div class="overlay" id="message">시작 버튼을 누르고 방향키 또는 WASD로 움직여 봐!</div>
+<div class="note">PC: 방향키 또는 WASD · 휴대폰: 화면 아래 방향 버튼 · 잎사귀 +10점, 연기와 닿으면 기회가 줄어들어</div>
+</main>
+<script>
+const c=document.getElementById('game'),ctx=c.getContext('2d');
+const scoreEl=document.getElementById('score'),timeEl=document.getElementById('time'),lifeEl=document.getElementById('life'),msg=document.getElementById('message');
+let player,leaves,smoke,score,time,life,running,last,raf,keys={};
+const W=c.width,H=c.height;
+function reset(){player={x:W/2,y:H/2,r:15,speed:3.5};leaves=[];smoke=[];score=0;time=45;life=3;for(let i=0;i<7;i++)addLeaf();for(let i=0;i<4;i++)addSmoke();updateStats()}
+function rand(n){return Math.random()*n}
+function addLeaf(){leaves.push({x:25+rand(W-50),y:25+rand(H-50),r:10})}
+function addSmoke(){let s=2+rand(1.4);smoke.push({x:rand(W),y:rand(H),r:13,vx:(rand(2)-1)*s,vy:(rand(2)-1)*s})}
+function updateStats(){scoreEl.textContent=score;timeEl.textContent=Math.ceil(time);lifeEl.textContent=life}
+function draw(){ctx.clearRect(0,0,W,H);ctx.fillStyle='#d9f2ff';ctx.fillRect(0,0,W,H);
+ctx.strokeStyle='#c4e8d5';ctx.lineWidth=1;for(let x=0;x<W;x+=35){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}for(let y=0;y<H;y+=35){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}
+leaves.forEach(a=>{ctx.font='25px sans-serif';ctx.textAlign='center';ctx.fillText('🍃',a.x,a.y+8)});
+smoke.forEach(a=>{ctx.font='28px sans-serif';ctx.textAlign='center';ctx.fillText('☁️',a.x,a.y+9)});
+ctx.font='30px sans-serif';ctx.textAlign='center';ctx.fillText('🚲',player.x,player.y+10);
+}
+function end(text){running=false;cancelAnimationFrame(raf);msg.textContent=text+' 최종 점수: '+score+'점. 다시 시작하려면 버튼을 눌러!';}
+function loop(now){if(!running)return;let dt=Math.min((now-last)/1000,.04);last=now;time-=dt;
+let dx=0,dy=0;if(keys.left||keys.a)dx--;if(keys.right||keys.d)dx++;if(keys.up||keys.w)dy--;if(keys.down||keys.s)dy++;
+let len=Math.hypot(dx,dy)||1;player.x=Math.max(16,Math.min(W-16,player.x+dx/len*player.speed*60*dt));player.y=Math.max(16,Math.min(H-16,player.y+dy/len*player.speed*60*dt));
+smoke.forEach(a=>{a.x+=a.vx*60*dt;a.y+=a.vy*60*dt;if(a.x<12||a.x>W-12)a.vx*=-1;if(a.y<12||a.y>H-12)a.vy*=-1;
+if(Math.hypot(player.x-a.x,player.y-a.y)<player.r+a.r){life--;a.x=rand(W);a.y=rand(H);updateStats();if(life<=0){end('탄소 연기에 너무 많이 닿았어!');return}}});
+for(let i=leaves.length-1;i>=0;i--){let a=leaves[i];if(Math.hypot(player.x-a.x,player.y-a.y)<player.r+a.r){leaves.splice(i,1);score+=10;addLeaf();if(score>0&&score%50===0)addSmoke();updateStats()}}
+updateStats();draw();if(time<=0){time=0;updateStats();end('시간 종료! 지구를 잘 지켰어!');return}if(running)raf=requestAnimationFrame(loop)}
+function start(){cancelAnimationFrame(raf);reset();running=true;msg.textContent='좋아! 잎사귀를 모아 점수를 올려 봐!';last=performance.now();draw();raf=requestAnimationFrame(loop)}
+document.getElementById('start').addEventListener('click',start);
+document.addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();keys[k.replace('arrow','')]=true});
+document.addEventListener('keyup',e=>{let k=e.key.toLowerCase();keys[k.replace('arrow','')]=false});
+document.querySelectorAll('[data-dir]').forEach(b=>{let d=b.dataset.dir;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[d]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[d]=false))});
+reset();draw();
+</script>
+</body>
+</html>
